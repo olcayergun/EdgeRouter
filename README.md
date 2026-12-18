@@ -1,5 +1,31 @@
 # EdgeRouter: Çift ESP32 Donanım Tabanlı Uç Ağ Yönlendiricisi (Edge Gateway)
 
+> ## Bu depo ne yapar? (özet)
+>
+> **Tek taşıma kanalı SPI olan, iki rollü ESP32 uç yönlendiricisi.**
+>
+> * **Kaç çalışma kısmı var?** İki: `esp-sta` (**STA** → WAN + NAT + SPI çıkışı) ve
+>   `esp32-ap` (**AP** → SoftAP + DHCP + SPI girişi). Aynı `src/main.c`, sadece derleme
+>   bayrağı ile ayrışır; bayrak tanımsızsa derleme `#error` ile **durur** (otomatik rol
+>   seçimi yoktur).
+> * **Taşıma:** ESP32'ler arasındaki hat **fiziksel SPI kablosudur**; radyo yoktur.
+>   Bu yüzden **iki SPI bus'ı** kullanılır:
+>   `spi_in` → **HSPI / `SPI2_HOST`, SLAVE** (GPIO 12/13/14/15) yalnızca **giriş**,
+>   `spi_out` → **VSPI / `SPI3_HOST`, MASTER** (GPIO 18/19/23/5) yalnızca **çıkış**.
+> * **Yön:** İki ayrık bus = **tam çift yönlü (full-duplex) simplex**. Hat çakışması ve
+>   yön değiştirme gecikmesi olmadığı için `ip_tunnel` / parçalama katmanına gerek yoktur;
+>   1500 B'lık paket tek transferde geçer.
+> * **Sonuç olarak asıl optimizasyon hatta yapılır:** `spi_device_polling_transmit`
+>   (20 ms → 0.15 ms) ve kuyruksuz doğrudan görev dağıtımı (32 ms → 78 µs).
+>
+> Karşılaştırma: [`../tekil_lora_STA_AP`](../tekil_lora_STA_AP/README.md) aynı
+> yönlendirme/NAT mimarisini kullanır ama veriyi **Ra-02 / SX1278 LoRa radyosu** üzerinden
+> taşır; orada SPI yalnızca SX1278 yazıçlarına erişir, bu yüzden **tek SPI bus'ı** yeter
+> ve hat yarı çift yönlüdür.
+>
+> **Not:** Bu depo `olcayergun/EdgeRouter` remote'una bağlıdır; yerel klasör adı
+> `only_cift_SPI` olsa da GitHub depo adı değişmez.
+
 EdgeRouter; iki adet ESP32 mikrodenetleyicisinin yüksek hızlı **Dual-SPI Simplex Veri Yolu (10 MHz)** ile birbirine bağlandığı, Wi-Fi SoftAP ve Wi-Fi Station (WAN) arayüzleri arasında tam çift yönlü IP yönlendirmesi ve yerinde Ağ Adresi Dönüştürme (NAT - Masquerade) gerçekleştiren, **Zero-Copy** mimarili bir gömülü ağ yönlendiricisidir.
 
 ---
